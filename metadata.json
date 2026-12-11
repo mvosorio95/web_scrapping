@@ -1,0 +1,6 @@
+{
+  "name": "Leads Obras Activas RD",
+  "description": "Sistema modular en Python para prospección B2B y web scraping ético en el sector construcción de República Dominicana.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,110 @@
+# Configuración principal de Leads RD (Prospección Obras Activas - Sector Construcción RD)
+# Todos los selectores CSS/XPath críticos viven aquí para facilitar mantenimiento sin tocar código.
+
+app:
+  nombre: "Leads Obras Activas RD"
+  dry_run: false
+  max_projects: null
+  max_pages_per_portal: 10
+  checkpoint_interval: 25
+  resume_prompt: true
+
+rate_limiting:
+  min_delay_seconds: 1.8
+  max_delay_seconds: 3.5
+  respect_robots_txt: true
+  timeout_ms: 30000
+  max_retries: 3
+  user_agents:
+    - "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    - "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    - "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
+
+browser:
+  headless: true
+  locale: "es-DO"
+  timezone_id: "America/Santo_Domingo"
+  viewport_width: 1366
+  viewport_height: 768
+
+paths:
+  known_companies_csv: "data/constructoras_conocidas_rd.csv"
+  checkpoint_csv: "data/checkpoint_leads_rd.csv"
+  output_dir: "data/output"
+  log_dir: "data/logs"
+  output_prefix: "Leads_Obras_Activas_RD"
+
+estados_validos:
+  - "En construcción"
+  - "En planos"
+  - "Pre-Construcción"
+  - "Pre-venta"
+
+deduplication:
+  enable_fuzzy: true
+  fuzzy_threshold: 88
+
+portals:
+  drlistings:
+    enabled: true
+    fuente: "DRListings"
+    base_url: "https://www.drlistings.com"
+    start_url: "https://www.drlistings.com/es/proyectos/"
+    pagination:
+      next_button_selector: "a[rel='next'], .pagination a.next, li.next a, a:has-text('Siguiente'), a:has-text('Next')"
+      page_param: "page"
+      enable_infinite_scroll: true
+      scroll_pause_ms: 1500
+      max_scroll_attempts: 3
+    selectors:
+      project_card: ".property-item, .project-card, .listing-card, article.project, .card-project, [data-project-id]"
+      card_title: "h2, h3, .project-title, .card-title, .listing-title"
+      card_link: "a[href*='/proyecto'], a[href*='/project'], h2 a, h3 a, a.card-link"
+      card_location: ".location, .ubicacion, .address, .property-location, [class*='location']"
+      card_status: ".status, .badge-status, .estado, .project-status, [class*='status'], [class*='estado']"
+      card_price: ".price, .precio, .price-from, [class*='price']"
+      card_developer: ".developer, .constructora, .promotora, .agency, [class*='developer']"
+      card_delivery: ".delivery, .entrega, .fecha-entrega, [class*='delivery']"
+      detail_title: "h1, .project-detail-title"
+      detail_location: ".project-location, .location, .address, [itemprop='address']"
+      detail_status: ".project-status, .estado-obra, .status-badge, [class*='status']"
+      detail_price: ".project-price, .price, .precio-desde"
+      detail_developer: ".developer-name, .constructora, .promotora, .builder, .agent-company"
+      detail_delivery: ".delivery-date, .fecha-entrega, [class*='entrega']"
+      detail_description: ".project-description, .description, .descripcion, main p"
+
+  fiduciaria_popular:
+    enabled: true
+    fuente: "Fiduciaria Popular"
+    fiduciaria: "Fiduciaria Popular"
+    base_url: "https://www.fiduciariapopular.do"
+    start_url: "https://www.fiduciariapopular.do/Pages/proyectos.aspx"
+    selectors:
+      project_card: ".proyecto-item, .project-card, .ms-listviewtable tr, .card, article, .list-group-item, .row-proyecto"
+      card_title: "h2, h3, h4, .titulo, .project-title, td:nth-child(1)"
+      card_link: "a[href]"
+      card_location: ".ubicacion, .location, .ciudad, td:nth-child(2)"
+      card_status: ".estado, .status, .badge, td:nth-child(3)"
+      card_developer: ".promotora, .constructora, .desarrollador, td:nth-child(4)"
+      card_description: "p, .descripcion, .resumen"
+      detail_container: "#DeltaPlaceHolderMain, main, .contenido-proyecto, article"
+      detail_developer: ".promotora, .constructora, .desarrollador"
+      detail_location: ".ubicacion, .ciudad, .sector"
+      detail_status: ".estado, .estatus"
+      detail_description: "#DeltaPlaceHolderMain p, main p, .descripcion"
+
+enrichment:
+  enabled: true
+  search_engine_primary: "duckduckgo"
+  search_engine_fallback: "google"
+  max_search_results_to_inspect: 5
+  save_high_confidence_to_csv: false
+  duckduckgo_url: "https://html.duckduckgo.com/html/"
+  google_url: "https://www.google.com/search"
+  selectors:
+    ddg_result_block: ".result, .results_links"
+    ddg_result_title: ".result__a, a.result__url"
+    ddg_result_snippet: ".result__snippet"
+    google_result_block: "div.g, div[data-sokoban-container]"
+    google_result_title: "h3"
+    google_result_snippet: ".VwiC3b, [data-sncf]"
