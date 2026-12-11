@@ -95,6 +95,63 @@ async function createServer() {
     res.json({ path: requestedPath, content, size: stats.size });
   });
 
+  app.get('/api/leads/latest', async (_req, res) => {
+    try {
+      const outputDir = path.join(LEADS_ROOT, 'data', 'output');
+      const checkpointFile = path.join(LEADS_ROOT, 'data', 'checkpoint_leads_rd.csv');
+
+      let targetFile: string | null = null;
+      if (fs.existsSync(outputDir)) {
+        const csvFiles = fs
+          .readdirSync(outputDir)
+          .filter((name) => name.toLowerCase().endsWith('.csv'))
+          .map((name) => {
+            const full = path.join(outputDir, name);
+            return { full, mtime: fs.statSync(full).mtimeMs };
+          })
+          .sort((a, b) => b.mtime - a.mtime);
+        if (csvFiles.length > 0) {
+          targetFile = csvFiles[0].full;
+        }
+      }
+
+      if (!targetFile && fs.existsSync(checkpointFile)) {
+        targetFile = checkpointFile;
+      }
+
+      if (!targetFile) {
+        res.json({ available: false, filename: null, headers: [], rows: [] });
+        return;
+      }
+
+      const pyParse = `
+import csv, json, sys
+path = sys.argv[1]
+with open(path, 'r', encoding='utf-8-sig', newline='') as fh:
+    reader = list(csv.reader(fh))
+if not reader:
+    print(json.dumps({'headers': [], 'rows': []}))
+else:
+    print(json.dumps({'headers': reader[0], 'rows': reader[1:]}))
+`;
+      const { stdout } = await execFileAsync('python3', ['-c', pyParse, targetFile], {
+        cwd: __dirname,
+        timeout: 10000,
+      });
+      const parsed = JSON.parse(stdout) as { headers: string[]; rows: string[][] };
+      res.json({
+        available: parsed.rows.length > 0,
+        filename: path.basename(targetFile),
+        headers: parsed.headers,
+        rows: parsed.rows,
+      });
+    } catch (error) {
+      res.status(500).json({
+        error: error instanceof Error ? error.message : 'Error leyendo resultados de leads_rd',
+      });
+    }
+  });
+
   app.post('/api/project/test', async (_req, res) => {
     const start = Date.now();
     try {

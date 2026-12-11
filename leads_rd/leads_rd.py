@@ -19,8 +19,14 @@ from models.lead import Lead
 from scrapers.drlistings import DRListingsScraper
 from scrapers.fiduciaria_popular import FiduciariaPopularScraper
 from utils.checkpoint import CheckpointManager
-from utils.exporter import consolidate_leads_dataframe, export_leads_to_excel
+from utils.exporter import (
+    EXCEL_COLUMNS,
+    consolidate_leads_dataframe,
+    export_leads_to_csv,
+    export_leads_to_excel,
+)
 from utils.logger import setup_logger
+from utils.sheets_exporter import export_rows_to_google_sheets
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -117,6 +123,12 @@ def parse_args() -> argparse.Namespace:
         "--open-excel",
         action="store_true",
         help="Abre automáticamente el Excel generado al finalizar.",
+    )
+    parser.add_argument(
+        "--sheets-token",
+        type=str,
+        default=None,
+        help="Token OAuth de Google Sheets para crear automáticamente un archivo en Google Sheets con los resultados.",
     )
     return parser.parse_args()
 
@@ -230,13 +242,44 @@ def main() -> int:
         fuzzy_threshold=int(dedup_cfg.get("fuzzy_threshold", 88)),
     )
 
+    output_dir = resolve_path(paths_cfg.get("output_dir", "data/output"))
+    output_prefix = paths_cfg.get("output_prefix", "Leads_Obras_Activas_RD")
+
     output_file = export_leads_to_excel(
         df=df,
-        output_dir=resolve_path(paths_cfg.get("output_dir", "data/output")),
-        output_prefix=paths_cfg.get("output_prefix", "Leads_Obras_Activas_RD"),
+        output_dir=output_dir,
+        output_prefix=output_prefix,
+    )
+    csv_file = export_leads_to_csv(
+        df=df,
+        output_dir=output_dir,
+        output_prefix=output_prefix,
     )
 
-    logger.info("=== Pipeline completado: %d leads consolidados en %s ===", len(df), output_file)
+    logger.info(
+        "=== Pipeline completado: %d leads consolidados en %s y %s ===",
+        len(df),
+        output_file,
+        csv_file,
+    )
+
+    sheets_token = args.sheets_token or os.getenv("LEADS_RD_SHEETS_TOKEN", "").strip()
+    if sheets_token:
+        try:
+            from datetime import datetime as _dt
+
+            sheet_title = f"{output_prefix}_{_dt.now().strftime('%Y-%m-%d')}"
+            rows = df.fillna("").astype(str).values.tolist() if not df.empty else []
+            sheets_url = export_rows_to_google_sheets(
+                headers=EXCEL_COLUMNS,
+                rows=rows,
+                title=sheet_title,
+                access_token=sheets_token,
+            )
+            logger.info("Resultados exportados a Google Sheets: %s", sheets_url)
+            print(f"\nGoogle Sheet generado: {sheets_url}\n")
+        except Exception as exc:
+            logger.error("No se pudo exportar a Google Sheets: %s", exc)
 
     if args.open_excel:
         open_file_native(output_file)

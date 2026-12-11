@@ -164,3 +164,19 @@ def export_leads_to_excel(
 
     logger.info("Excel profesional generado en: %s (%d filas)", target_file, len(df))
     return target_file
+
+
+def export_leads_to_csv(
+    df: pd.DataFrame,
+    output_dir: str | Path = "data/output",
+    output_prefix: str = "Leads_Obras_Activas_RD",
+) -> Path:
+    """Exporta un archivo CSV UTF-8 con los resultados consolidados para Google Sheets o respaldo."""
+    out_path = Path(output_dir)
+    out_path.mkdir(parents=True, exist_ok=True)
+    date_str = datetime.now().strftime("%Y-%m-%d")
+    csv_file = out_path / f"{output_prefix}_{date_str}.csv"
+    df.to_csv(csv_file, index=False, encoding="utf-8-sig")
+    logger.info("CSV generado en: %s (%d filas)", csv_file, len(df))
+    return csv_file
+

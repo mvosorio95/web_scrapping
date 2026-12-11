@@ -22,6 +22,10 @@ from utils.normalizer import (
     normalize_project_name,
     normalize_project_status,
 )
+from utils.sheets_exporter import (
+    build_formatting_requests,
+    build_spreadsheet_create_payload,
+)
 
 
 class TestNormalizerAndLeadLogic(unittest.TestCase):
@@ -89,7 +93,6 @@ class TestNormalizerAndLeadLogic(unittest.TestCase):
 
         result = deduplicate_leads([lead_a, lead_b, lead_c], enable_fuzzy=True, fuzzy_threshold=85)
         self.assertEqual(len(result), 2)
-        # Debe conservar lead_b porque tiene mayor completitud y estado En construcción
         self.assertEqual(result[0].rnc, "1-01-12345-6")
         self.assertEqual(result[1].proyecto, "Villas del Este")
 
@@ -120,6 +123,15 @@ class TestNormalizerAndLeadLogic(unittest.TestCase):
 
     def test_normalize_project_name(self) -> None:
         self.assertEqual(normalize_project_name("Residencial Torre Álamo II"), "alamo ii")
+
+    def test_google_sheets_payload_builders(self) -> None:
+        payload = build_spreadsheet_create_payload("Leads_Obras_Activas_RD_2026-12-11")
+        self.assertEqual(payload["properties"]["title"], "Leads_Obras_Activas_RD_2026-12-11")
+        self.assertEqual(payload["sheets"][0]["properties"]["gridProperties"]["frozenRowCount"], 1)
+        reqs = build_formatting_requests(sheet_id=0, row_count=15, col_count=14)
+        self.assertEqual(len(reqs), 3)
+        self.assertIn("repeatCell", reqs[0])
+        self.assertIn("setBasicFilter", reqs[1])
 
 
 if __name__ == "__main__":

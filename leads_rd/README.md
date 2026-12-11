@@ -75,6 +75,9 @@ python leads_rd.py --no-resume
 
 # Reanudar automáticamente sin pregunta interactiva y activar logs DEBUG
 python leads_rd.py --auto-resume --debug
+
+# Crear automáticamente un archivo en Google Sheets al finalizar la ejecución
+python leads_rd.py --open-excel --sheets-token "TU_ACCESS_TOKEN_OAUTH"
 ```
 
 ---

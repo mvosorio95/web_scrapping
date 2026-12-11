@@ -10,6 +10,8 @@ import {
   ShieldCheck,
   Terminal,
 } from 'lucide-react';
+import { DominicanMapExplorer } from './components/DominicanMapExplorer';
+import { GoogleSheetsWorkspace } from './components/GoogleSheetsWorkspace';
 
 interface ProjectFileEntry {
   path: string;
@@ -27,7 +29,7 @@ interface TestResult {
   durationMs: number;
 }
 
-type ActiveTab = 'explorador' | 'arquitectura' | 'pruebas' | 'despliegue';
+type ActiveTab = 'mapa' | 'sheets' | 'explorador' | 'arquitectura' | 'pruebas';
 
 const EXCEL_SCHEMA = [
   { col: 'Prioridad_Venta', type: 'ALTA / MEDIA / BAJA', desc: 'ALTA en construcción, MEDIA en planos o pre-venta' },
@@ -78,7 +80,8 @@ const ARCHITECTURE_MODULES = [
 ];
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>('explorador');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('sheets');
+  const [quotaExceeded, setQuotaExceeded] = useState<boolean>(false);
   const [files, setFiles] = useState<ProjectFileEntry[]>([]);
   const [selectedPath, setSelectedPath] = useState<string>('leads_rd.py');
   const [fileContent, setFileContent] = useState<string>('');
@@ -89,6 +92,12 @@ export default function App() {
   const [testRunning, setTestRunning] = useState<boolean>(false);
   const [testResult, setTestResult] = useState<TestResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string>('');
+
+  useEffect(() => {
+    const handleQuota = () => setQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', handleQuota);
+    return () => window.removeEventListener('gmp-quota-exceeded', handleQuota);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -186,13 +195,30 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+      {quotaExceeded && (
+        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+          <span>
+            Google Maps Platform quota reached. If you are the app owner, visit{' '}
+            <a
+              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-semibold text-amber-950 hover:text-amber-800"
+            >
+              maps developer site
+            </a>{' '}
+            for instructions to update your account.
+          </span>
+        </div>
+      )}
+
       {/* Top Bar Contract: exactamente 3 zonas separadas por gap-8 */}
       <header className="bg-white border-b border-slate-200 px-6 py-3.5 flex items-center justify-between gap-8 sticky top-0 z-20">
         <a
-          href="#explorador"
+          href="#mapa"
           onClick={(e) => {
             e.preventDefault();
-            setActiveTab('explorador');
+            setActiveTab('mapa');
           }}
           className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
         >
@@ -200,6 +226,28 @@ export default function App() {
         </a>
 
         <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
+          <button
+            type="button"
+            onClick={() => setActiveTab('mapa')}
+            className={`whitespace-nowrap shrink-0 pb-0.5 transition-colors cursor-pointer ${
+              activeTab === 'mapa'
+                ? 'text-slate-900 border-b-2 border-teal-700'
+                : 'hover:text-slate-900'
+            }`}
+          >
+            Mapa RD
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('sheets')}
+            className={`whitespace-nowrap shrink-0 pb-0.5 transition-colors cursor-pointer ${
+              activeTab === 'sheets'
+                ? 'text-slate-900 border-b-2 border-teal-700'
+                : 'hover:text-slate-900'
+            }`}
+          >
+            Sheets
+          </button>
           <button
             type="button"
             onClick={() => setActiveTab('explorador')}
@@ -233,17 +281,6 @@ export default function App() {
           >
             Pruebas
           </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('despliegue')}
-            className={`whitespace-nowrap shrink-0 pb-0.5 transition-colors cursor-pointer ${
-              activeTab === 'despliegue'
-                ? 'text-slate-900 border-b-2 border-teal-700'
-                : 'hover:text-slate-900'
-            }`}
-          >
-            Despliegue
-          </button>
         </nav>
 
         <div className="shrink-0">
@@ -260,7 +297,7 @@ export default function App() {
 
       {/* Navegación compacta para pantallas pequeñas */}
       <div className="md:hidden bg-white border-b border-slate-200 px-4 py-2 flex items-center gap-2 overflow-x-auto">
-        {(['explorador', 'arquitectura', 'pruebas', 'despliegue'] as ActiveTab[]).map((tab) => (
+        {(['mapa', 'sheets', 'explorador', 'arquitectura', 'pruebas'] as ActiveTab[]).map((tab) => (
           <button
             key={tab}
             type="button"
@@ -269,7 +306,7 @@ export default function App() {
               activeTab === tab ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
-            {tab}
+            {tab === 'mapa' ? 'Mapa RD' : tab === 'sheets' ? 'Sheets' : tab}
           </button>
         ))}
       </div>
@@ -372,6 +409,10 @@ export default function App() {
               {errorMsg}
             </div>
           )}
+
+          {activeTab === 'mapa' && <DominicanMapExplorer />}
+
+          {activeTab === 'sheets' && <GoogleSheetsWorkspace />}
 
           {activeTab === 'explorador' && (
             <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
@@ -489,63 +530,7 @@ export default function App() {
                   </table>
                 </div>
               </section>
-            </div>
-          )}
 
-          {activeTab === 'pruebas' && (
-            <section className="bg-white border border-slate-200 rounded-lg p-6 space-y-5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-                <div>
-                  <h2 className="text-base font-semibold text-slate-900">
-                    Verificación en Vivo del Código Python
-                  </h2>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Ejecuta <code className="font-mono">python3 -m compileall</code> y{' '}
-                    <code className="font-mono">unittest discover -s leads_rd/tests -v</code> en el servidor.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleRunTests}
-                  disabled={testRunning}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
-                >
-                  <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                  {testRunning ? 'Ejecutando...' : 'Ejecutar Suite Unitaria'}
-                </button>
-              </div>
-
-              {!testResult ? (
-                <div className="py-10 text-center space-y-2">
-                  <Terminal className="w-7 h-7 text-slate-400 mx-auto" aria-hidden="true" />
-                  <p className="text-sm text-slate-600">
-                    Presiona «Ejecutar Suite Unitaria» para validar normalización de empresas RD, estados de obra, regex de RNC/teléfonos, deduplicación y checkpoints.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between text-xs">
-                    <span
-                      className={`font-semibold ${
-                        testResult.ok ? 'text-emerald-700' : 'text-red-700'
-                      }`}
-                    >
-                      Estado: {testResult.ok ? 'Todas las pruebas pasaron (Exit 0)' : `Falló (Exit ${testResult.exitCode})`}
-                    </span>
-                    <span className="font-mono tabular-nums text-slate-500">
-                      Duración: {testResult.durationMs} ms
-                    </span>
-                  </div>
-                  <pre className="bg-slate-950 text-slate-100 p-4 rounded-lg text-xs font-mono overflow-x-auto whitespace-pre-wrap leading-relaxed">
-                    {[testResult.stdout, testResult.stderr].filter(Boolean).join('\n')}
-                  </pre>
-                </div>
-              )}
-            </section>
-          )}
-
-          {activeTab === 'despliegue' && (
-            <div className="space-y-6">
               <section className="bg-white border border-slate-200 rounded-lg p-6 space-y-4">
                 <h2 className="text-base font-semibold text-slate-900">
                   Ejecución en Un Solo Clic
@@ -607,6 +592,58 @@ export default function App() {
                 </div>
               </section>
             </div>
+          )}
+
+          {activeTab === 'pruebas' && (
+            <section className="bg-white border border-slate-200 rounded-lg p-6 space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+                <div>
+                  <h2 className="text-base font-semibold text-slate-900">
+                    Verificación en Vivo del Código Python
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Ejecuta <code className="font-mono">python3 -m compileall</code> y{' '}
+                    <code className="font-mono">unittest discover -s leads_rd/tests -v</code> en el servidor.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleRunTests}
+                  disabled={testRunning}
+                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+                >
+                  <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                  {testRunning ? 'Ejecutando...' : 'Ejecutar Suite Unitaria'}
+                </button>
+              </div>
+
+              {!testResult ? (
+                <div className="py-10 text-center space-y-2">
+                  <Terminal className="w-7 h-7 text-slate-400 mx-auto" aria-hidden="true" />
+                  <p className="text-sm text-slate-600">
+                    Presiona «Ejecutar Suite Unitaria» para validar normalización de empresas RD, estados de obra, regex de RNC/teléfonos, deduplicación y checkpoints.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <span
+                      className={`font-semibold ${
+                        testResult.ok ? 'text-emerald-700' : 'text-red-700'
+                      }`}
+                    >
+                      Estado: {testResult.ok ? 'Todas las pruebas pasaron (Exit 0)' : `Falló (Exit ${testResult.exitCode})`}
+                    </span>
+                    <span className="font-mono tabular-nums text-slate-500">
+                      Duración: {testResult.durationMs} ms
+                    </span>
+                  </div>
+                  <pre className="bg-slate-950 text-slate-100 p-4 rounded-lg text-xs font-mono overflow-x-auto whitespace-pre-wrap leading-relaxed">
+                    {[testResult.stdout, testResult.stderr].filter(Boolean).join('\n')}
+                  </pre>
+                </div>
+              )}
+            </section>
           )}
         </main>
       </div>
